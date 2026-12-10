@@ -1,20 +1,16 @@
 <pre class='metadata'>
-Title: The TODO API
-Shortname: todo
+Title: Expectations around opt-in and opt-out for public ActivityPub content
+Shortname: activitypub-public-content-expectations
 Level: None
 Status: w3c/UD
-Repository: explainers-by-googlers/todo-your-repo-name
-URL: https://explainers-by-googlers.github.io/todo-your-repo-name
-Editor: TODO: Your Name, Google https://google.com, TODO@google.com
-Abstract: TODO: A short description of your spec, one or two sentences.
+Repository: explainers-by-googlers/activitypub-public-content-expectations
+URL: https://explainers-by-googlers.github.io/activitypub-public-content-expectations
+Editor: Liam Roche, Google https://google.com, liamroche@google.com
+Abstract: A survey of expectations around opt-in and opt-out behavior for public ActivityPub content, existing controls, and open questions for the W3C Social Web Working Group.
 Markup Shorthands: markdown yes, css no
 Complain About: accidental-2119 yes, missing-example-ids yes
 Assume Explicit For: yes
 Die On: warning
-WPT Path Prefix: TODO-API-LABEL
-WPT Display: closed
-Include MDN Panels: if possible
-Include Can I Use Panels: yes
 </pre>
 
 Introduction {#intro}
