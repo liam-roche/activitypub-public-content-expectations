@@ -1,185 +1,49 @@
-# Explainer for the TODO API
+# Expectations around opt-in and opt-out for public ActivityPub content
 
-**Instructions for the explainer author: Search for "todo" in this repository and update all the
-instances as appropriate. For the instances in `index.bs`, update the repository name, but you can
-leave the rest until you start the specification. Then delete the TODOs and this block of text.**
+## Summary
 
-This proposal is an early design sketch by [TODO: team] to describe the problem below and solicit
-feedback on the proposed solution. It has not been approved to ship in Chrome.
+ActivityPub operates on a public, opt-out model for content addressed to `as:Public`. Any interoperable server or application can fetch, receive, and present public content without requiring per-application opt-in from the author. Yet when new application types or usage patterns emerge beyond traditional microblogging (e.g., search and indexing tools, protocol bridges, long-form blogging comments or discovery and aggregation services), they often encounter differing expectations from users and requests for opt-in.
 
-TODO: Fill in the whole explainer template below using https://tag.w3.org/explainers/ as a
-reference. Look for [brackets].
+This document assesses the current state of `as:Public` content: how public content is fetched and used across applications today, where expectations around opt-in and opt-out diverge, and what controls exist to manage visibility and distribution. It focuses on `as:Public` content (not non-public addressing) and does not propose a specific solution; rather, it aims to establish a shared baseline for discussing whether there is a gap in ActivityPub's user controls and whether specification work should be investigated further.
 
-## Proponents
+## ActivityPub operates on an opt-out model for public content
 
-- [Proponent team 1]
-- [Proponent team 2]
-- [etc.]
+Under [ActivityPub's public addressing model](https://www.w3.org/TR/activitypub/#public-addressing), objects and activities addressed to `https://www.w3.org/ns/activitystreams#Public` (`as:Public`) are publicly accessible across the open network without requiring authentication or prior approval from the author for each consuming application. Similarly, `Actor` profile objects are generally served publicly so remote servers can discover and resolve accounts.
 
-## Participate
-- https://github.com/explainers-by-googlers/[your-repository-name]/issues
-- [Discussion forum]
+In practice, servers routinely receive and fetch `as:Public` content through several patterns without per-application opt-in:
 
-## Table of Contents [if the explainer is longer than one printed page]
+* **Follows (push delivery):** Many accounts automatically accept follow requests by default. Once a remote user follows an actor, the origin server pushes `as:Public` activities to the follower's server inbox, and receiving servers typically surface those public posts across local views such as federated timelines, hashtag feeds, and (depending on the server) local search, not only to the individual follower.
+* **`Announce` activities, replies, and lookups (on-demand fetches):** When a remote post is announced, replied to, or looked up by URL in search, receiving servers routinely fetch the referenced `as:Public` object (and often surrounding thread context) directly from the origin server without prior author approval.
+* **Inbox forwarding and relays (third-party forwarding):** Under ActivityPub's [inbox forwarding](https://www.w3.org/TR/activitypub/#forwarding-from-inbox) mechanism, some servers forward incoming public replies on a local post onward to followers' servers so conversation threads stay complete. Servers can also subscribe to ActivityPub relays that forward streams of `as:Public` content across participating instances.
 
-<!-- Update this table of contents by running `npx doctoc README.md` -->
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
+These delivery and fetch patterns underpin interoperability across many different application types without requiring authors to opt into each consuming server or application category: microblogging servers (Mastodon, Misskey, Pleroma, GoToSocial), long-form and open-web publishers (WordPress via the ActivityPub plugin, Ghost, WriteFreely, with platforms like WordPress also rendering federated public replies as blog comments), and media or community platforms (Pixelfed, PeerTube, Lemmy, PieFed, BookWyrm).
 
-- [Introduction](#introduction)
-- [Goals](#goals)
-- [Non-goals](#non-goals)
-- [User research](#user-research)
-- [Use cases](#use-cases)
-  - [Use case 1](#use-case-1)
-  - [Use case 2](#use-case-2)
-- [[Potential Solution]](#potential-solution)
-  - [How this solution would solve the use cases](#how-this-solution-would-solve-the-use-cases)
-    - [Use case 1](#use-case-1-1)
-    - [Use case 2](#use-case-2-1)
-- [Detailed design discussion](#detailed-design-discussion)
-  - [[Tricky design choice #1]](#tricky-design-choice-1)
-  - [[Tricky design choice 2]](#tricky-design-choice-2)
-- [Considered alternatives](#considered-alternatives)
-  - [[Alternative 1]](#alternative-1)
-  - [[Alternative 2]](#alternative-2)
-- [Security and Privacy Considerations](#security-and-privacy-considerations)
-- [Stakeholder Feedback / Opposition](#stakeholder-feedback--opposition)
-- [References & acknowledgements](#references--acknowledgements)
+Within this model, users who want to restrict access or behavior rely on opt-out mechanisms: choosing non-public addressing (such as followers-only or direct addressing), blocking specific actors or domains, or setting server/object level restrictions.
 
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
+## Differing expectations for new usage types
 
-## Introduction
+While traditional microblogging federation and established cross-platform interactions generally operate on an opt-out basis, new usage types built on `as:Public` content often reveal a mismatch between the specification's opt-out model and community expectations, along with requests that those applications operate as opt-in instead:
 
-[The "executive summary" or "abstract".
-Explain in a few sentences what the goals of the project are,
-and a brief overview of how the solution works.
-This should be no more than 1-2 paragraphs.]
+* **Search and indexing projects:** Dedicated full-text search engines and profile directories over public ActivityPub content have prompted ongoing debate around consent and discoverability. Early third-party search engines such as `fedsearch.io` and `search.noc.social` shut down following debates over consent and indexing public posts; account search tools such as Fedisearch sparked privacy concerns around aggregating public accounts; and independent search engines such as Tootfinder adopted explicit opt-in mechanisms (such as requiring a specific keyword in a user's profile bio). Notably, expectations often differ depending on whether search is a standalone, primary purpose or a secondary feature within a broader server: while Mastodon introduced full-text search as opt-in at the protocol and account-default level (`indexable: false`, though pre-checked during web signup), several other microblogging platforms (such as Pleroma, Akkoma, and Misskey) index federated public posts for built-in search by default and do not support per-user `indexable` flags.
+* **Cross-protocol bridging:** [Bridgy Fed](https://fed.brid.gy/) originally planned to bridge public ActivityPub accounts across protocols on an opt-out basis (bridging on demand when followed, unless opted out). Following significant community feedback and discussion, it pivoted to an opt-in launch, requiring users to take explicit action (such as following a bridge actor) before their public content is bridged.
+* **Discovery, aggregation, and other non-microblogging services:** Services that curate feeds, aggregate topics, surface trending content, or present public posts outside a traditional chronological timeline often encounter debate over whether `as:Public` is considered sufficient permission for those presentations.
 
-## Goals
+## Existing controls
 
-[What is the **end-user need** which this project aims to address? Make this section short, and
-elaborate in the Use cases section.]
+ActivityPub and its surrounding ecosystem already offer several mechanisms that users and servers rely on to manage visibility, interaction, and distribution of content:
 
-## Non-goals
+* **Public and restricted audience addressing:** ActivityPub's addressing fields (`to`, `cc`, `bto`, `bcc`, `audience`) control who receives an object and whether it is publicly accessible. Non-public addressing restricts access to specific actors or followers, while including `as:Public` makes an object publicly accessible across the network.
+* **"Unlisted" / "quiet public" addressing conventions:** Microblogging implementations (such as Mastodon, GoToSocial, Pleroma, and Misskey) allow users to place `as:Public` in `cc` rather than `to` to keep a post publicly accessible while suppressing it from local and federated discovery timelines. This behavior is not defined in the ActivityPub specification, varies in naming and semantics across software, and is generally not used as a signal for how non-microblogging applications should handle the content.
+* **Actor and object search/discovery signals (`discoverable`, `indexable` in [FEP-5feb](https://w3id.org/fep/5feb), and `searchableBy` in [FEP-268d](https://w3id.org/fep/268d)):** Some implementations attach actor-level boolean flags (`discoverable`, `indexable`) or object-level allowlists (`searchableBy`) to express consent for profile directories or search indexing. These signals are scoped primarily to search and discovery. Their semantics and support vary across platforms (some servers enforce them strictly, while others do not yet implement them or interpret them differently). In addition, because many platforms do not emit all of these fields (for example, omitting `indexable` or `searchableBy`), consuming applications can face ambiguity over whether an omitted property indicates permission or restriction.
+* **Federated `Block` activities:** Many implementations (such as Mastodon) deliver `Block` activities directly to the blocked actor's server so it can sever follow relationships and stop sending interactions. Whether servers should do this is actively debated: the [ActivityPub specification](https://www.w3.org/TR/activitypub/#block-activity-outbox) states that servers *"SHOULD NOT deliver Block Activities to their object"*, largely to avoid alerting blocked users and introducing retaliation or safety risks. Even when a `Block` is federated, it requires knowing an actor exists and is not enforced by the host server on direct fetches of `as:Public` objects unless Authorized Fetch is enabled (which is off by default on most servers).
+* **Private blocks and domain blocks:** Some implementations keep user `Block`s strictly local in line with the specification. Similarly, user-level domain blocks (where a user blocks an entire remote domain rather than individual accounts) have no standard federated activity and remain private to the user's server, as do many server-wide domain blocks enforced by administrators. Because these blocks are never shared with blocked services or intermediaries, when `as:Public` content arrives indirectly via relays or third-party forwarding, a receiving application has no way to know a block exists or that it should not have received the content. As with federated blocks, most host servers do not enforce blocks on direct fetches of `as:Public` objects unless Authorized Fetch is enabled (which is off by default on most servers due to caching and operational trade-offs, and does not prevent indirect forwarding).
+* **Per-application opt-in mechanisms (following a bot actor, bio keywords, custom toggles):** Some individual services implement bespoke consent flows, such as requiring users to follow a specific bridge actor or place a keyword in their profile bio before their public content is processed. These flows provide explicit consent for a single service, though each application defines its own convention and requires users to discover and manage a separate consent mechanism for each new service.
+* **Interaction policies ([GoToSocial `interactionPolicy`](https://docs.gotosocial.org/en/latest/federation/interaction_controls/): `canAnnounce`, `canReply`, `canLike`; [FEP-044f](https://w3id.org/fep/044f): `canQuote`):** Per-object policy structures let authors declare allowlist-style rules (`automaticApproval` or `manualApproval`) specifying who can actively interact with a post. When omitted, defaults differ by interaction type: legacy interactions such as replies, likes, and `Announce` activities generally remain opt-out for backward compatibility, whereas newer quote-post controls under FEP-044f (`canQuote`) default to opt-in. While `canQuote` under FEP-044f has seen growing adoption, broader `interactionPolicy` enforcement (`canReply`, `canLike`, `canAnnounce`) remains limited to a small number of implementations. In either case, these policies govern *active* ActivityPub interactions (replying, announcing, quoting) rather than *passive* application usage such as displaying, indexing, bridging, or aggregating public content.
 
-[If there are "adjacent" goals which may appear to be in scope but aren't,
-enumerate them here. This section may be fleshed out as your design progresses and you encounter necessary technical and other trade-offs.]
+## Current state and next steps
 
-## User research
+Users and publishers across the network have a wide range of goals for their `as:Public` content. Many actively want their public content to reach broad audiences across diverse applications. Meanwhile, other users and server communities expect narrower boundaries around how their public posts are distributed.
 
-[If any user research has been conducted to inform your design choices,
-discuss the process and findings. User research should be more common than it is.]
+The controls available today give users and servers meaningful ways to manage visibility and interactions, though they were largely built for specific use cases and vary in scope, adoption, and visibility to receiving applications. Because `as:Public` itself does not distinguish between different ways of consuming public content, there is currently no common, interoperable way at the protocol layer for users or servers to express expectations beyond public vs. non-public addressing.
 
-## Use cases
-
-[Describe in detail what problems end-users are facing, which this project is trying to solve. A
-common mistake in this section is to take a web developer's or server operator's perspective, which
-makes reviewers worry that the proposal will violate [RFC 8890, The Internet is for End
-Users](https://www.rfc-editor.org/rfc/rfc8890).]
-
-### Use case 1
-
-### Use case 2
-
-<!-- In your initial explainer, you shouldn't be attached or appear attached to any of the potential
-solutions you describe below this. -->
-
-## [Potential Solution]
-
-[For each related element of the proposed solution - be it an additional JS method, a new object, a new element, a new concept etc., create a section which briefly describes it.]
-
-```js
-// Provide example code - not IDL - demonstrating the design of the feature.
-
-// If this API can be used on its own to address a user need,
-// link it back to one of the scenarios in the goals section.
-
-// If you need to show how to get the feature set up
-// (initialized, or using permissions, etc.), include that too.
-```
-
-[Where necessary, provide links to longer explanations of the relevant pre-existing concepts and API.
-If there is no suitable external documentation, you might like to provide supplementary information as an appendix in this document, and provide an internal link where appropriate.]
-
-[If this is already specced, link to the relevant section of the spec.]
-
-[If spec work is in progress, link to the PR or draft of the spec.]
-
-[If you have more potential solutions in mind, add ## Potential Solution 2, 3, etc. sections.]
-
-### How this solution would solve the use cases
-
-[If there are a suite of interacting APIs, show how they work together to solve the use cases described.]
-
-#### Use case 1
-
-[Description of the end-user scenario]
-
-```js
-// Sample code demonstrating how to use these APIs to address that scenario.
-```
-
-#### Use case 2
-
-[etc.]
-
-## Detailed design discussion
-
-### [Tricky design choice #1]
-
-[Talk through the tradeoffs in coming to the specific design point you want to make.]
-
-```js
-// Illustrated with example code.
-```
-
-[This may be an open question,
-in which case you should link to any active discussion threads.]
-
-### [Tricky design choice 2]
-
-[etc.]
-
-## Considered alternatives
-
-[This should include as many alternatives as you can,
-from high level architectural decisions down to alternative naming choices.]
-
-### [Alternative 1]
-
-[Describe an alternative which was considered,
-and why you decided against it.]
-
-### [Alternative 2]
-
-[etc.]
-
-## Security and Privacy Considerations
-
-[Describe any interesting answers you give to the [Security and Privacy Self-Review
-Questionnaire](https://www.w3.org/TR/security-privacy-questionnaire/) and any interesting ways that
-your feature interacts with [Chromium's Web Platform Security
-Guidelines](https://chromium.googlesource.com/chromium/src/+/master/docs/security/web-platform-security-guidelines.md).]
-
-## Stakeholder Feedback / Opposition
-
-[Implementors and other stakeholders may already have publicly stated positions on this work. If you can, list them here with links to evidence as appropriate.]
-
-- [Implementor A] : Positive
-- [Stakeholder B] : No signals
-- [Implementor C] : Negative
-
-[If appropriate, explain the reasons given by other implementors for their concerns.]
-
-## References & acknowledgements
-
-[Your design will change and be informed by many people; acknowledge them in an ongoing way! It helps build community and, as we only get by through the contributions of many, is only fair.]
-
-[Unless you have a specific reason not to, these should be in alphabetical order.]
-
-Many thanks for valuable feedback and advice from:
-
-- [Person 1]
-- [Person 2]
-- [etc.]
+This document is intended to frame a conversation within the [W3C Social Web Working Group](https://www.w3.org/groups/wg/social/), [W3C SocialCG](https://www.w3.org/community/socialcg/), and the broader ActivityPub community. Feedback is especially welcome on whether this assessment reflects current ecosystem experience, whether there is a gap in interoperable user controls for the full range of publishers, creators, and users on the network, and whether there is interest in exploring potential specification work within the Working Group, through a dedicated task force, or alongside existing efforts such as the [ActivityPub Trust and Safety Task Force](https://github.com/swicg/activitypub-trust-and-safety).
